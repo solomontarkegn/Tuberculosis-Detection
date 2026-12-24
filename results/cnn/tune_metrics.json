@@ -1,0 +1,40 @@
+{
+  "best_epoch": 32,
+  "minutes": 9.5,
+  "settings": {
+    "seed": 42,
+    "batch_size": 64,
+    "lr": 0.001,
+    "max_epochs": 60,
+    "patience": 10
+  },
+  "versions": {
+    "torch": "2.14.1+cu130",
+    "numpy": "2.4.6",
+    "sklearn": "1.6.1",
+    "gpu": "Tesla T4"
+  },
+  "tune": {
+    "threshold": 0.9974172115325928,
+    "sensitivity": 0.9,
+    "specificity": 0.9566666666666667,
+    "precision": 0.675,
+    "f1": 0.7714285714285715,
+    "accuracy": 0.9515151515151515,
+    "roc_auc": 0.9777037037037039,
+    "pr_auc": 0.8850284002090651,
+    "tp": 81,
+    "fp": 39,
+    "tn": 861,
+    "fn": 9,
+    "recall_by_subgroup": {
+      "active": 0.9154929577464789,
+      "active_and_latent": 0.75,
+      "latent": 0.8666666666666667
+    },
+    "false_positive_rate_by_subgroup": {
+      "health": 0.011111111111111112,
+      "sick": 0.07555555555555556
+    }
+  }
+}

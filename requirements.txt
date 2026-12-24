@@ -1,0 +1,10 @@
+# Preinstalled on Google Colab; listed for running elsewhere.
+torch
+torchvision
+numpy
+pandas
+scikit-learn
+matplotlib
+pillow
+tqdm
+gdown

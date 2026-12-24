@@ -1,0 +1,313 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[margin=2.5cm]{geometry}
+\usepackage{amsmath,graphicx,booktabs,url}
+\usepackage[hidelinks]{hyperref}
+\newcommand{\blank}{\rule{6cm}{0.4pt}}
+\renewcommand{\labelitemi}{$\bullet$}
+
+\begin{document}
+
+\begin{titlepage}
+\centering
+\vspace*{2cm}
+{\LARGE\bfseries Machine Learning-Based Tuberculosis Detection from Chest X-ray Images Using Deep Learning and Traditional Machine Learning Algorithms\par}
+\vspace{1cm}
+{\large Individual Machine Learning Project Assignment II\par}
+{\large Theme: Healthcare Diagnostics and Access\par}
+\vspace{1.5cm}
+\begin{tabular}{ll}
+Student name & Solomon Tarkegn \\
+Student ID & \blank \\
+Course code & \blank \\
+Instructor & \blank \\
+Submission date & 24/12/2026 \\
+Data source type & Public \\
+GitHub repository & \blank \\
+\end{tabular}
+\vfill
+{\itshape Academic research prototype. This is not a clinically validated diagnostic system.\par}
+\end{titlepage}
+
+\begin{abstract}
+Tuberculosis (TB) remains a major cause of illness and death, and chest radiography is a practical tool for deciding who needs further testing. This project studies binary classification of chest X-rays as TB-positive or TB-negative using the public TBX11K dataset. A custom convolutional neural network (CNN) with about 421\,000 parameters was trained from scratch as a baseline. On a tuning set of 990 images it reached a ROC-AUC of 0.978 and a PR-AUC of 0.885; with a decision threshold chosen to give 90\% sensitivity, specificity was 0.957. These are preliminary figures: the same set was used to select the model and the threshold, and the training curves show instability that still has to be corrected. Transfer learning with ResNet-18, a Support Vector Machine, Naive Bayes, K-Means clustering, a measured Grad-CAM evaluation and an offline demonstration have been implemented. Only the CNN baseline has been trained and evaluated on TBX11K, and no test-set results are reported.
+\end{abstract}
+
+\section{Introduction}
+\subsection{Problem statement and context}
+The World Health Organization (WHO) estimates that 10.6 million people fell ill with TB in 2025 and that 1.13 million died of it; the African Region accounted for a quarter of new cases \cite{who}. In Ethiopia the estimated incidence was 141 new cases per 100\,000 people in 2024 \cite{wb}, so TB is a substantial national health problem.
+
+A chest X-ray can show signs of TB before laboratory confirmation, but reading it requires skill. In a study reported with the TBX11K dataset, an experienced radiologist agreed with the microbiological ground truth in only 68.7\% of cases when distinguishing four categories, and in 84.8\% when active and latent TB were not distinguished \cite{liu24}. Software that flags suspicious images could help a clinic decide which patients to send for confirmatory testing first.
+
+\subsection{Objectives}
+\begin{enumerate}
+\item Build and evaluate a CNN baseline for TB-positive versus TB-negative classification.
+\item Compare it with transfer learning and with traditional algorithms (Support Vector Machine, Naive Bayes and K-Means clustering).
+\item Make the model's decisions inspectable and measure whether it looks at the right lung regions.
+\item Deliver a demonstration that runs offline on an ordinary computer.
+\end{enumerate}
+
+\subsection{Intended use and sustainability}
+The intended use is screening support (triage) in clinics with an X-ray machine but limited access to radiologists. A positive flag would lead to a confirmatory test, never directly to treatment. A small model that runs on an existing computer without an internet connection keeps running costs low. A possible path to sustainability is a supported service for clinics or health programmes, but this would require clinical validation on Ethiopian patients and regulatory approval first. The dataset's non-commercial terms would also have to be cleared (Section~\ref{sec:data}).
+
+\section{Theoretical Background and Review}
+\subsection{Core methods}
+A CNN learns image filters in successive layers. Each block used here applies a convolution, batch normalisation \cite{ioffe}, a rectified linear unit (ReLU) and max pooling; fully connected layers then produce a single score $z$. The score is mapped to a probability with the sigmoid function and trained with weighted binary cross-entropy,
+\begin{equation}
+\mathcal{L} = -\left[\,w\,y\log\sigma(z) + (1-y)\log\left(1-\sigma(z)\right)\right],
+\end{equation}
+where $y$ is the true label and $w$ is the weight given to positive examples. Gradients are computed by backpropagation in PyTorch \cite{paszke} and the weights are updated with AdamW \cite{adamw}.
+
+Transfer learning reuses a network pre-trained on a large image collection, for example a residual network \cite{he}. A Support Vector Machine separates classes with a maximum-margin boundary \cite{cortes}. Gradient-weighted Class Activation Mapping (Grad-CAM) highlights the image regions that most influenced a CNN's output \cite{selvaraju}.
+
+\subsection{Recent work}
+Lakhani and Sundaram \cite{lakhani} classified 1\,007 chest radiographs with AlexNet and GoogLeNet; an ensemble reached an AUC of 0.99, and pre-trained networks outperformed untrained ones. Rahman et al.\ \cite{rahman} compared nine pre-trained CNNs on 7\,000 images from several public collections; segmenting the lungs first raised their best accuracy from 96.47\% to 98.6\%. Both studies contrast TB with normal images or use comparatively small sources.
+
+Liu et al.\ introduced TBX11K \cite{liu20} and later proposed SymFormer \cite{liu24}, which classifies the image and locates TB areas using the approximate left--right symmetry of the chest. TBX11K includes sick but non-TB patients, which makes the negative class closer to clinical practice.
+
+Qin et al.\ \cite{qin} evaluated five commercial systems on 23\,954 people in Bangladesh with a molecular test as reference. Their AUCs ranged from 84.89\% to 90.81\%, all five outperformed the radiologists, and performance was worse for people over 60 and for those with a history of TB.
+
+\subsection{Gap analysis}
+\begin{itemize}
+\item High AUC values on curated public data \cite{lakhani,rahman} are well above those measured in a screening population \cite{qin}. Differences in data and study design mean the numbers cannot be compared directly, but they warn against reading benchmark scores as clinical performance.
+\item Accuracy alone hides poor detection when TB cases are rare.
+\item A score without a visible reason is hard for a health worker to check.
+\item The reviewed studies do not report validation on Ethiopian patients.
+\end{itemize}
+
+\section{Data Source and Collection}\label{sec:data}
+\subsection{Classification and provenance}
+\begin{table}[h]
+\centering
+\begin{tabular}{lp{10cm}}
+\toprule
+Dataset & TBX11K \cite{liu20,liu24} \\
+Source type & Public (not self-collected, not synthetic) \\
+Collection & Gathered in collaboration with hospitals in China; each image belongs to a different person \cite{liu24} \\
+Labels & Confirmed by diagnostic microbiology; TB areas boxed by one radiologist and reviewed by a second, more experienced one \cite{liu24} \\
+Collection dates & Not stated in the paper consulted \\
+Ethics and consent & The data providers de-identified the images and government institutions exempted the dataset \cite{liu24}. Individual patient consent is not described. \\
+Samples & 11\,200 images (8\,400 with public labels used here) \\
+Format & PNG, $512\times512$ in the public release (originals about $3000\times3000$) \\
+URL & \url{https://github.com/yun-liu/Tuberculosis} \\
+Licence & The repository places its \emph{code} under CC BY-NC-SA 4.0. No separate licence for the images was found there, so they are used here for non-commercial academic research only. \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Label mapping and splits}
+Healthy and sick but non-TB images are TB-negative. Active TB, latent TB and images with both are TB-positive. The 10 images of uncertain TB type are excluded; all belong to the official test set.
+
+Labels for the official test set (2\,800 images) are not public. The official validation set is therefore used as the final test set, and the official training set is divided 85/15 into training and tuning parts, stratified by subgroup with random seed 42.
+
+\begin{table}[h]
+\centering
+\caption{Images per split.}
+\begin{tabular}{llrrr}
+\toprule
+Split & Source & TB-negative & TB-positive & Total \\
+\midrule
+Train & 85\% of official training set & 5\,100 & 510 & 5\,610 \\
+Tune & 15\% of official training set & 900 & 90 & 990 \\
+Test & official validation set & 1\,600 & 200 & 1\,800 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+One TB image in the official training set has no bounding box; it is kept as TB-positive. Because each image comes from a different person \cite{liu24}, patients are not shared between splits. Images from other collections distributed in the same archive, including Montgomery and Shenzhen \cite{jaeger}, are not used.
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=0.82\textwidth]{figures/samples.png}
+\caption{Training images from TBX11K. Rows from top: sick but non-TB, active TB, latent TB.}
+\end{figure}
+
+\section{Methodology}
+\subsection{Preprocessing and augmentation}
+Images are converted to grayscale, resized to $224\times224$, scaled to $[0,1]$ and normalised with the mean and standard deviation of the training set. During training only, images receive random rotation (up to $7^\circ$), shift and zoom (up to 5\%) and brightness and contrast changes (up to 10\%). Horizontal flipping is not used because it would place the heart on the wrong side.
+
+\subsection{Model 1: custom CNN}
+\begin{table}[h]
+\centering
+\caption{Architecture of the baseline (421\,345 parameters).}
+\begin{tabular}{lll}
+\toprule
+Stage & Operations & Output \\
+\midrule
+Input & grayscale image & $1\times224\times224$ \\
+Block 1 & $3\times3$ convolution, batch norm, ReLU, max pooling & $32\times112\times112$ \\
+Block 2 & same & $64\times56\times56$ \\
+Block 3 & same & $128\times28\times28$ \\
+Block 4 & same & $256\times14\times14$ \\
+Pooling & global average pooling & 256 \\
+Hidden & fully connected, ReLU, dropout 0.3 & 128 \\
+Output & fully connected (one logit) & 1 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Training and evaluation}
+The positive-class weight is $w=10$, the ratio of negative to positive training images. Training uses AdamW with learning rate 0.001, weight decay 0.0001 and batch size 64; the learning rate is halved when tuning PR-AUC stalls. Training stops after 10 epochs without improvement, up to a maximum of 60.
+
+The decision threshold is the highest value that gives at least 90\% sensitivity on the tuning set, following the WHO target product profile for a triage test (sensitivity of at least 90\% and specificity of at least 70\%) as applied in \cite{qin}. Reported metrics are sensitivity, specificity, precision, F1, accuracy, ROC-AUC, PR-AUC and the confusion matrix, computed with scikit-learn \cite{sklearn}. Detection is also reported separately for each subgroup.
+
+\subsection{Model 2: transfer learning}
+A ResNet-18 \cite{he} pre-trained on ImageNet has its last layer replaced by a single output, and all layers are then fine-tuned. The grayscale image is repeated over three channels and normalised with the ImageNet statistics. Training uses the same augmentation and class weight as Model 1, AdamW with learning rate 0.0001, a cosine learning-rate schedule, batch size 32, at most 8 epochs and early stopping after 3 epochs without improvement in tuning PR-AUC.
+
+\subsection{Models 3--5: traditional algorithms}
+These algorithms do not work well on raw pixels, so each image is first described by the 512 values that precede the last layer of ResNet-18. Two versions are compared: features from the ImageNet network, which has never seen a chest X-ray during training, and features from the fine-tuned network. Features are standardised using training-set statistics.
+\begin{itemize}
+\item \textbf{Support Vector Machine} \cite{cortes}: radial basis function kernel with balanced class weights; $C\in\{0.1, 1, 10\}$.
+\item \textbf{Gaussian Naive Bayes}: applied after principal component analysis, which reduces correlation between inputs; 16, 32, 64 or 128 components.
+\item \textbf{K-Means}: fitted without labels with 2 and 4 clusters, to see whether the features group by TB status or by subgroup. For the two-cluster case, training labels are used only to decide which cluster to call TB.
+\end{itemize}
+$C$ and the number of components are chosen by tuning PR-AUC.
+
+\subsection{Correction of batch normalisation statistics}
+Model 1's training was unstable (Section~\ref{sec:results}). To test one possible cause, its batch normalisation statistics are recomputed from unaugmented training images while all learned weights stay unchanged. The protocol compares the original and corrected versions; the corrected version has not yet been run.
+
+\subsection{Test protocol}
+All settings and thresholds are fixed on the tuning set. The protocol then evaluates every model once on the test set, with 95\% intervals obtained from 2\,000 bootstrap resamples of the test images.
+
+\subsection{Innovation: measured visual explanations}
+Heat maps are often shown as evidence that a model looks at the right place, usually through selected examples. Here Grad-CAM \cite{selvaraju} is applied to Model 1 and Model 2, and its agreement with the radiologists' TB boxes is measured on the TB-positive test images:
+\begin{itemize}
+\item \textbf{Peak in box}: the share of images whose hottest pixel lies inside a box.
+\item \textbf{Heat in box}: the share of the total heat that lies inside the boxes.
+\item \textbf{Chance level}: the share of the image covered by boxes, which is the expected score of a randomly placed map.
+\end{itemize}
+The results are also split into detected and missed cases, and the example images are drawn at random rather than picked by hand. The same heat map is shown to the user in an offline demonstration (Section~\ref{sec:demo}).
+
+\section{Experimental Results and Critical Analysis}\label{sec:results}
+\subsection{Preliminary results of Model 1 (tuning set)}
+Training ran on an NVIDIA Tesla T4 (PyTorch 2.14.1) for 42 epochs in 9.5 minutes. The best tuning PR-AUC was at epoch 32.
+
+\begin{table}[h]
+\centering
+\caption{Custom CNN on the tuning set (90 TB-positive, 900 TB-negative).}
+\begin{tabular}{lr@{\qquad}lr}
+\toprule
+Sensitivity & 0.900 & ROC-AUC & 0.978 \\
+Specificity & 0.957 & PR-AUC & 0.885 \\
+Precision & 0.675 & F1 & 0.771 \\
+Accuracy & 0.952 & Threshold & 0.997 \\
+\midrule
+True positives & 81 & False negatives & 9 \\
+False positives & 39 & True negatives & 861 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[h]
+\centering
+\caption{Results by subgroup on the tuning set.}
+\begin{tabular}{llr}
+\toprule
+Subgroup & Measure & Value \\
+\midrule
+Active TB (71 images) & detected & 91.5\% \\
+Latent TB (15 images) & detected & 86.7\% \\
+Active and latent TB (4 images) & detected & 75.0\% \\
+Healthy (450 images) & wrongly flagged & 1.1\% \\
+Sick but non-TB (450 images) & wrongly flagged & 7.6\% \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=\textwidth]{figures/training_curves.png}
+\caption{Weighted loss (left) and tuning PR-AUC (right) by epoch.}
+\end{figure}
+
+\subsection{Analysis}
+\textbf{Sick patients are the harder negatives.} They were wrongly flagged about seven times as often as healthy people (34 of 450 against 5 of 450). A dataset with only healthy negatives would probably overstate performance.
+
+\textbf{Training is unstable.} The training loss falls steadily while the tuning loss swings between about 0.8 and 6, and the chosen threshold is very close to 1. A likely explanation, not yet tested, is that the batch normalisation statistics collected from augmented training batches do not match unaugmented images. Until this is resolved the threshold may not transfer to new images. The demonstration example in Section~\ref{sec:demo} shows this risk. The correction described in the methodology is implemented but has not yet been run on the data.
+
+\textbf{Uncertainty.} Sensitivity is 0.90 by construction. With 90 positive images, its 95\% Wilson interval is roughly 0.82 to 0.95, and it is optimistic because the threshold was chosen on the same images. The smallest subgroup has only four images.
+
+\textbf{Comparison with published work.} SymFormer reports an AUC of up to 99.1\% on the official TBX11K test set \cite{liu24}. Our figures come from a different, smaller set and cannot be ranked against it.
+
+\subsection{Scope of the reported results}
+The test set has not been used, so it remains available for an unbiased final evaluation. The comparison of the five algorithms and the Grad-CAM measurement were not completed at the time of writing; a download limit on the dataset host prevented obtaining the images on the development computer. No performance is therefore claimed for Models 2--5, and no conclusion is drawn on which algorithm is best or on whether the heat maps match the radiologists' boxes.
+
+\begin{table}[h]
+\centering
+\caption{Status of each part of the project.}
+\begin{tabular}{lll}
+\toprule
+Component & Implemented & Evaluated on TBX11K \\
+\midrule
+Custom CNN & yes & tuning set \\
+ResNet-18 transfer learning & yes & no \\
+SVM, Naive Bayes, K-Means & yes & no \\
+Batch normalisation correction & yes & no \\
+Grad-CAM box agreement & yes & no \\
+Offline demonstration & yes & two illustrative images \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The untested code was checked from start to finish on artificial images, which confirms that it runs but says nothing about its accuracy.
+
+\subsection{Limitations}
+\begin{itemize}
+\item All images come from hospitals in one country; performance on Ethiopian patients is unknown.
+\item Only 510 TB-positive images are available for training.
+\item Reducing images to $224\times224$ can remove small lesions.
+\item The latent TB label describes findings on an X-ray; latent infection usually leaves no visible sign, so the model cannot be used to rule it out.
+\item One training run with one random seed has been performed.
+\end{itemize}
+
+\section{Demonstration Description}\label{sec:demo}
+The demonstration is a small web application written in Python (PyTorch, Pillow and the standard library's HTTP server). It runs on the user's own computer, needs no internet connection and no graphics processor, and accepts connections from that computer only, so images are not sent elsewhere.
+
+The user opens the page in a browser and chooses a chest X-ray in PNG or JPEG format. The application shows:
+\begin{enumerate}
+\item whether the image is flagged for TB testing;
+\item the model score and the threshold used;
+\item the X-ray beside the same image with its Grad-CAM heat map.
+\end{enumerate}
+A warning on the page states that this is a research prototype and not a diagnosis. The score is not a calibrated probability of disease. The application has no check that the uploaded picture is actually a chest X-ray, and it has not been tested on photographs of X-ray films.
+
+It is started with \texttt{python demo/app.py} and opened at \url{http://127.0.0.1:8000}.
+
+Figure~\ref{fig:demo} shows the output of the demonstration's analysis function with the trained CNN for two images. They are the first sick non-TB and the first active TB image of the sample grid, fixed before the model was run. Both are training images, cropped from a screenshot, so they illustrate the interface and are not an evaluation. The non-TB image was correctly left unflagged (score 0.125). The active TB image scored 0.967 but was also not flagged, because the threshold is 0.997. This false negative shows that the unusually high threshold must be corrected before any practical use.
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=0.72\textwidth]{figures/demo_output.png}
+\caption{Demonstration output: input image (left) and Grad-CAM heat map (right).}\label{fig:demo}
+\end{figure}
+
+\section{Research Outlook}
+\begin{itemize}
+\item Complete the planned comparison of the five algorithms, the batch normalisation correction, the Grad-CAM measurement and a single final test.
+\item Validate on chest X-rays collected in Ethiopia, with ethics approval and patient consent, including older patients and people with previous TB, for whom commercial systems were weaker \cite{qin}.
+\item Use higher input resolution and lung segmentation, which improved accuracy in \cite{rahman}.
+\item Use the bounding boxes to train localisation, not only to check heat maps.
+\item Study probability calibration so that thresholds remain meaningful across sites.
+\end{itemize}
+
+\section{Conclusion}
+This project built a documented data pipeline for TB screening on TBX11K that keeps the official partitions separate, and a CNN baseline of 421\,345 parameters. On the tuning set the baseline reached a ROC-AUC of 0.978, with 90\% sensitivity and 95.7\% specificity. Sick but non-TB patients were wrongly flagged more often than healthy people. The model is not ready for use: its training was unstable, its threshold is very high, it missed an active TB example in the demonstration, and it has not been tested on the test set or on Ethiopian patients. The other algorithms and the measured explanation method are implemented, and evaluating them is the next step.
+
+\begin{thebibliography}{99}
+\bibitem{who} World Health Organization, ``Tuberculosis,'' fact sheet, Nov. 12, 2026. [Online]. Available: \url{https://www.who.int/news-room/fact-sheets/detail/tuberculosis}
+\bibitem{wb} World Bank, ``Incidence of tuberculosis (per 100,000 people): Ethiopia,'' World Development Indicators, SH.TBS.INCD, 2026. [Online]. Available: \url{https://data.worldbank.org/indicator/SH.TBS.INCD?locations=ET}
+\bibitem{liu24} Y. Liu, Y.-H. Wu, S.-C. Zhang, L. Liu, M. Wu, and M.-M. Cheng, ``Revisiting computer-aided tuberculosis diagnosis,'' \emph{IEEE Trans. Pattern Anal. Mach. Intell.}, vol. 46, no. 4, pp. 2316--2332, Apr. 2024.
+\bibitem{ioffe} S. Ioffe and C. Szegedy, ``Batch normalization: Accelerating deep network training by reducing internal covariate shift,'' in \emph{Proc. 32nd Int. Conf. Mach. Learn.}, 2015, pp. 448--456.
+\bibitem{paszke} A. Paszke \emph{et al.}, ``PyTorch: An imperative style, high-performance deep learning library,'' in \emph{Advances in Neural Information Processing Systems 32}, 2019, pp. 8024--8035.
+\bibitem{adamw} I. Loshchilov and F. Hutter, ``Decoupled weight decay regularization,'' in \emph{Proc. Int. Conf. Learn. Represent.}, 2019.
+\bibitem{he} K. He, X. Zhang, S. Ren, and J. Sun, ``Deep residual learning for image recognition,'' in \emph{Proc. IEEE Conf. Comput. Vis. Pattern Recognit.}, 2016, pp. 770--778.
+\bibitem{cortes} C. Cortes and V. Vapnik, ``Support-vector networks,'' \emph{Mach. Learn.}, vol. 20, no. 3, pp. 273--297, 1995.
+\bibitem{selvaraju} R. R. Selvaraju, M. Cogswell, A. Das, R. Vedantam, D. Parikh, and D. Batra, ``Grad-CAM: Visual explanations from deep networks via gradient-based localization,'' in \emph{Proc. IEEE Int. Conf. Comput. Vis.}, 2017, pp. 618--626.
+\bibitem{lakhani} P. Lakhani and B. Sundaram, ``Deep learning at chest radiography: Automated classification of pulmonary tuberculosis by using convolutional neural networks,'' \emph{Radiology}, vol. 284, no. 2, pp. 574--582, 2017.
+\bibitem{rahman} T. Rahman \emph{et al.}, ``Reliable tuberculosis detection using chest X-ray with deep learning, segmentation and visualization,'' \emph{IEEE Access}, vol. 8, pp. 191586--191601, 2020.
+\bibitem{liu20} Y. Liu, Y.-H. Wu, Y. Ban, H. Wang, and M.-M. Cheng, ``Rethinking computer-aided tuberculosis diagnosis,'' in \emph{Proc. IEEE/CVF Conf. Comput. Vis. Pattern Recognit.}, 2020, pp. 2646--2655.
+\bibitem{qin} Z. Z. Qin \emph{et al.}, ``Tuberculosis detection from chest x-rays for triaging in a high tuberculosis-burden setting: An evaluation of five artificial intelligence algorithms,'' \emph{Lancet Digit. Health}, vol. 3, no. 9, pp. e543--e554, 2021.
+\bibitem{jaeger} S. Jaeger, S. Candemir, S. Antani, Y.-X. J. W\'ang, P.-X. Lu, and G. Thoma, ``Two public chest X-ray datasets for computer-aided screening of pulmonary diseases,'' \emph{Quant. Imaging Med. Surg.}, vol. 4, no. 6, pp. 475--477, 2014.
+\bibitem{sklearn} F. Pedregosa \emph{et al.}, ``Scikit-learn: Machine learning in Python,'' \emph{J. Mach. Learn. Res.}, vol. 12, pp. 2825--2830, 2011.
+\end{thebibliography}
+\end{document}

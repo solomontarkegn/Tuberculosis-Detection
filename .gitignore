@@ -1,0 +1,13 @@
+data/*
+!data/splits/
+# models/
+__pycache__/
+.ipynb_checkpoints/
+*.zip
+.venv/
+report/*.aux
+report/*.log
+report/*.out
+report/*.aux
+report/*.log
+report/*.out
